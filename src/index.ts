@@ -18,6 +18,7 @@ import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { invoicesRouter } from './modules/invoices/invoices.routes.js';
 import { quotationsRouter } from './modules/quotations/quotations.routes.js';
 import { settingsRouter } from './modules/settings/settings.routes.js';
+import { renderStatusPage } from './utils/statusPage.js';
 
 // ── 1. Zero-Crash Process Shield ───────────────────────────────────
 const IGNORED_STREAM_CODES = new Set(['EPIPE', 'ECONNRESET', 'ERR_STREAM_WRITE_AFTER_END', 'ECANCELED']);
@@ -257,21 +258,14 @@ app.get('/api/health', (_req: Request, res: Response) => {
   });
 });
 
-const renderStatusPage = (_req: Request, res: Response) => {
-  res.status(200).type('html').send(`<!doctype html>
-<html lang="en">
-  <head><meta charset="utf-8" /><title>QuotePro API Status</title></head>
-  <body style="font-family:system-ui,sans-serif;padding:2rem;line-height:1.6">
-    <h1>QuotePro API is running</h1>
-    <p><strong>Environment:</strong> ${env.NODE_ENV}</p>
-    <p><strong>Database:</strong> ${isDbConnected() ? 'connected' : 'disconnected'}</p>
-    <p><strong>Time:</strong> ${new Date().toISOString()}</p>
-  </body>
-</html>`);
+const handleStatusPage = async (_req: Request, res: Response) => {
+  const html = await renderStatusPage();
+  const isDegraded = html.includes('SYSTEM DEGRADED');
+  res.status(isDegraded ? 503 : 200).type('text/html; charset=utf-8').send(html);
 };
 
-app.get('/api/test', renderStatusPage);
-app.get('/test', renderStatusPage);
+app.get('/api/test', handleStatusPage);
+app.get('/test', handleStatusPage);
 
 // ── 13. Routes & Global Error Handler ──────────────────────────────
 const api = Router();
