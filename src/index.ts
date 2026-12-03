@@ -128,7 +128,24 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 // ── 6. Security Headers (Helmet) ───────────────────────────────────
 app.use(
   helmet({
-    contentSecurityPolicy: env.isProduction ? undefined : false,
+    contentSecurityPolicy: env.isProduction
+      ? {
+          directives: {
+            defaultSrc: ["'self'"],
+            scriptSrc: ["'self'", "'unsafe-inline'"],
+            styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+            fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+            imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+            connectSrc: [
+              "'self'",
+              `http://localhost:${env.PORT}`,
+              'https://lcsecurity.nebulainfinite.com',
+              'https://api-lcsecurity.nebulainfinite.com',
+              ...env.corsOrigins,
+            ],
+          },
+        }
+      : false,
     hsts: env.isProduction
       ? {
           maxAge: 31536000,
@@ -144,15 +161,34 @@ app.use(
 // ── 7. Bulletproof CORS ────────────────────────────────────────────
 const LOCALHOST_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 
+const configuredAllowedOrigins = [
+  'https://lcsecurity.nebulainfinite.com',
+  'https://api-lcsecurity.nebulainfinite.com',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  process.env.FRONTEND_URL || '',
+  ...env.corsOrigins,
+].filter(Boolean);
+
 app.use(
   cors({
     origin(origin, callback) {
       if (!origin) return callback(null, true);
-      const normalized = origin.replace(/\/$/, '');
-      if (LOCALHOST_ORIGIN_RE.test(normalized) || env.corsOrigins.includes(normalized)) {
-        return callback(null, true);
+
+      const cleanOrigin = origin.replace(/\/+$/, '');
+      const isAllowed =
+        configuredAllowedOrigins.some((item) => cleanOrigin === item.replace(/\/+$/, '')) ||
+        LOCALHOST_ORIGIN_RE.test(cleanOrigin) ||
+        /nebulainfinite\.com$/i.test(cleanOrigin);
+
+      if (isAllowed) {
+        return callback(null, cleanOrigin);
       }
-      return callback(null, false);
+
+      // Safe Fallback to LC Security Frontend domain
+      return callback(null, process.env.FRONTEND_URL || 'https://lcsecurity.nebulainfinite.com');
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
