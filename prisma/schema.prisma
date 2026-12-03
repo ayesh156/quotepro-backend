@@ -249,15 +249,17 @@ model Settings {
   companyName     String  @default("LC Security - CCTV & Solutions") @db.VarChar(200)
   /// Logo path or data: URL (up to ~700 KB).
   companyLogo     String? @db.LongText
-  companyAddress  String  @default("Seenipella, Mulatiyana, Sri Lanka, 81071") @db.VarChar(500)
-  companyPhone    String  @default("+94 71 250 0068") @db.VarChar(40)
-  secondaryPhone  String  @default("+94 71 240 5168") @map("secondary_phone") @db.VarChar(40)
-  companyEmail    String  @default("chathurangalasantha819@gmail.com") @db.VarChar(191)
-  companyWebsite  String  @default("") @db.VarChar(200)
-  companyTin      String  @default("") @db.VarChar(50)
-  companyVatRegNo String  @default("") @db.VarChar(50)
-  businessHours   String  @default("Always open") @map("business_hours") @db.VarChar(100)
-  bgImagePath     String  @default("/bg-image.jpg") @map("bg_image_path") @db.VarChar(255)
+  companyAddress     String  @default("Seenipella, Mulatiyana, Sri Lanka, 81071") @db.VarChar(500)
+  companyPhone       String  @default("+94 71 250 0068") @db.VarChar(40)
+  secondaryPhone     String  @default("+94 71 240 5168") @map("secondary_phone") @db.VarChar(40)
+  whatsappNumber     String  @default("+94 71 250 0068") @map("whatsapp_number") @db.VarChar(40)
+  companyEmail       String  @default("chathurangalasantha819@gmail.com") @db.VarChar(191)
+  companyWebsite     String  @default("") @db.VarChar(200)
+  companyTin         String  @default("") @db.VarChar(50)
+  companyVatRegNo    String  @default("") @db.VarChar(50)
+  businessHours      String  @default("Always open") @map("business_hours") @db.VarChar(100)
+  bgImagePath        String  @default("/bg-image.jpg") @map("bg_image_path") @db.VarChar(255)
+  googleMapsEmbedUrl String  @default("") @map("google_maps_embed_url") @db.VarChar(1000)
 
   vatEnabled  Boolean @default(true)
   vatRate     Decimal @default(18) @db.Decimal(5, 2)
@@ -285,4 +287,33 @@ model DocumentSequence {
   last Int    @default(0)
 
   @@map("document_sequences")
+}
+
+// ──────────────────────────── Products ───────────────────────────
+
+model Product {
+  id               String   @id @default(cuid()) @db.VarChar(30)
+  name             String   @db.VarChar(200)
+  slug             String   @unique @db.VarChar(220)
+  sku              String   @default("") @db.VarChar(80)
+  category         String   @default("CCTV Cameras") @db.VarChar(100)
+  brand            String   @default("LC Security") @db.VarChar(100)
+  shortDescription String   @default("") @map("short_description") @db.VarChar(1000)
+  specifications   String?  @db.LongText
+  price            Float    @default(0)
+  comparePrice     Float?   @map("compare_price")
+  warranty         String   @default("1 Year Comprehensive Warranty") @db.VarChar(150)
+  imageUrl         String?  @map("image_url") @db.LongText
+  stockQty         Int      @default(10) @map("stock_qty")
+  inStock          Boolean  @default(true) @map("in_stock")
+  isFeatured       Boolean  @default(false) @map("is_featured")
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@index([category])
+  @@index([brand])
+  @@index([isFeatured])
+  @@index([isActive])
+  @@map("products")
 }

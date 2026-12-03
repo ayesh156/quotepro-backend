@@ -16,6 +16,8 @@ import { authRouter } from './modules/auth/auth.routes.js';
 import { clientsRouter } from './modules/clients/clients.routes.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { invoicesRouter } from './modules/invoices/invoices.routes.js';
+import { productsRouter } from './modules/products/products.routes.js';
+import { storeRouter } from './modules/products/store.routes.js';
 import { quotationsRouter } from './modules/quotations/quotations.routes.js';
 import { settingsRouter, getOrCreateSettings } from './modules/settings/settings.routes.js';
 import { closePdfBrowser } from './services/pdf.service.js';
@@ -138,6 +140,7 @@ app.use(
             styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
             fontSrc: ["'self'", 'https://fonts.gstatic.com'],
             imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+            frameSrc: ["'self'", 'https://maps.google.com', 'https://www.google.com'],
             connectSrc: [
               "'self'",
               `http://localhost:${env.PORT}`,
@@ -272,7 +275,7 @@ app.get('/test', handleStatusPage);
 const api = Router();
 api.use('/auth', authRouter);
 
-// Safe public branding endpoint (used by Login page footer before authentication).
+// Safe public branding endpoint (used by Storefront, Contact page & Login page before authentication).
 api.get('/settings/branding', async (_req: Request, res: Response) => {
   const s = await getOrCreateSettings();
   res.json({
@@ -281,16 +284,22 @@ api.get('/settings/branding', async (_req: Request, res: Response) => {
     address: s.companyAddress,
     phone: s.companyPhone,
     secondaryPhone: s.secondaryPhone,
+    whatsappNumber: s.whatsappNumber,
     email: s.companyEmail,
     businessHours: s.businessHours,
+    googleMapsEmbedUrl: s.googleMapsEmbedUrl,
   });
 });
+
+// Public read-only storefront catalog endpoints.
+api.use('/store', storeRouter);
 
 // Everything below requires an authenticated user.
 api.use(requireAuth);
 api.use('/clients', clientsRouter);
 api.use('/quotations', quotationsRouter);
 api.use('/invoices', invoicesRouter);
+api.use('/products', productsRouter);
 api.use('/settings', settingsRouter);
 api.use('/dashboard', dashboardRouter);
 

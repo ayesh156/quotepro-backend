@@ -1,4 +1,4 @@
-import type { Client, Invoice, Prisma, Quotation, QuotationItem, Settings } from '@prisma/client';
+import type { Client, Invoice, Prisma, Product, Quotation, QuotationItem, Settings } from '@prisma/client';
 import { toISODate } from './dates.js';
 
 /**
@@ -160,11 +160,13 @@ export function serializeSettings(s: Settings) {
       address: s.companyAddress,
       phone: s.companyPhone,
       secondaryPhone: s.secondaryPhone,
+      whatsappNumber: s.whatsappNumber,
       email: s.companyEmail,
       website: s.companyWebsite,
       tin: s.companyTin,
       vatRegNo: s.companyVatRegNo,
       businessHours: s.businessHours,
+      googleMapsEmbedUrl: s.googleMapsEmbedUrl,
     },
     tax: {
       vatEnabled: s.vatEnabled,
@@ -179,5 +181,28 @@ export function serializeSettings(s: Settings) {
       paymentDetails: s.paymentDetails ?? '',
       notes: s.quoteNotes,
     },
+  };
+}
+
+export function serializeProduct(p: Product) {
+  return {
+    id: p.id,
+    name: p.name,
+    slug: p.slug,
+    sku: p.sku,
+    category: p.category,
+    brand: p.brand,
+    shortDescription: p.shortDescription,
+    specifications: p.specifications ?? '',
+    price: num(p.price),
+    comparePrice: p.comparePrice !== null && p.comparePrice !== undefined ? num(p.comparePrice) : null,
+    warranty: p.warranty,
+    imageUrl: p.imageUrl || '/logo.jpg',
+    stockQty: p.stockQty,
+    inStock: p.inStock,
+    isFeatured: p.isFeatured,
+    isActive: p.isActive,
+    createdAt: p.createdAt.toISOString(),
+    updatedAt: p.updatedAt.toISOString(),
   };
 }
