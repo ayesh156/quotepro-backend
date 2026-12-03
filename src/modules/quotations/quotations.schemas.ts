@@ -23,6 +23,7 @@ const money = (label: string) =>
 
 export const itemSchema = z.object({
   description: z.string().trim().min(1, 'Description is required').max(1000),
+  warranty: z.string().trim().max(100).optional().default('1 Year'),
   quantity: z.coerce.number().positive('Quantity must be more than 0').max(1_000_000),
   unitPrice: money('Unit price'),
   imageUrl: z
@@ -38,6 +39,7 @@ export const itemSchema = z.object({
  */
 const quotationBase = z.object({
   clientId: z.string().min(1, 'Select a client'),
+  installationSite: z.string().trim().max(500).optional().default(''),
     issueDate: z.string().refine(isISODate, 'Use the format YYYY-MM-DD'),
     validityDays: z.coerce.number().int().min(1, 'At least 1 day').max(365, 'At most 365 days'),
     items: z.array(itemSchema).min(1, 'Add at least one item').max(200, 'Too many items'),

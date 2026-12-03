@@ -25,6 +25,7 @@ const updateSchema = z.object({
       website: z.string().max(200),
       tin: z.string().max(50),
       vatRegNo: z.string().max(50),
+      businessHours: z.string().max(100),
     })
     .partial()
     .optional(),
@@ -45,6 +46,8 @@ const updateSchema = z.object({
         .toUpperCase()
         .regex(/^[A-Z0-9]{1,6}$/, '1–6 letters or numbers'),
       validityDays: z.coerce.number().int().min(1).max(365),
+      defaultWarranty: z.string().max(200),
+      paymentDetails: z.string().max(2000),
       notes: z.string().max(5000),
     })
     .partial()
@@ -53,13 +56,26 @@ const updateSchema = z.object({
 
 /** Default terms for a new install (MySQL TEXT columns can't have a default value). */
 export const DEFAULT_QUOTE_NOTES =
-  '1. All prices are in Sri Lankan Rupees (LKR).\n' +
-  '2. 50% advance payment is required to confirm the order.\n' +
-  '3. This quotation is valid until the date stated above.';
+  '1. All prices are quoted in Sri Lankan Rupees (LKR).\n' +
+  '2. Equipment carries manufacturer warranty against manufacturing defects (physical/lightning damage excluded).\n' +
+  '3. Standard installation includes cabling, mounting, and mobile app configuration.\n' +
+  '4. This quotation is valid until the date stated above.';
+
+export const DEFAULT_PAYMENT_DETAILS =
+  'Bank / Cash Payment Accepted\n50% advance payment upon order confirmation; balance 50% upon installation & handover.';
 
 /** Returns the single settings row, creating it with defaults on first use. */
 async function getOrCreateSettings() {
-  return prisma.settings.upsert({ where: { id: 1 }, create: { id: 1, quoteNotes: DEFAULT_QUOTE_NOTES }, update: {} });
+  return prisma.settings.upsert({
+    where: { id: 1 },
+    create: {
+      id: 1,
+      companyLogo: '/logo.jpg',
+      paymentDetails: DEFAULT_PAYMENT_DETAILS,
+      quoteNotes: DEFAULT_QUOTE_NOTES,
+    },
+    update: {},
+  });
 }
 
 /** GET /api/settings */
@@ -80,6 +96,7 @@ settingsRouter.put('/', requireAdmin, async (req, res) => {
       companyWebsite: company.website,
       companyTin: company.tin,
       companyVatRegNo: company.vatRegNo,
+      businessHours: company.businessHours,
     }),
     ...(tax && {
       vatEnabled: tax.vatEnabled,
@@ -90,6 +107,8 @@ settingsRouter.put('/', requireAdmin, async (req, res) => {
     ...(quotation && {
       quotePrefix: quotation.prefix,
       quoteValidityDays: quotation.validityDays,
+      defaultWarranty: quotation.defaultWarranty,
+      paymentDetails: quotation.paymentDetails,
       quoteNotes: quotation.notes,
     }),
   };

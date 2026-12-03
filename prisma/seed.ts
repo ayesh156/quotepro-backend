@@ -36,9 +36,13 @@ const WITH_SAMPLES = (process.env.SEED_SAMPLE_DATA ?? 'true') === 'true';
 const TODAY = todayISO(process.env.APP_TIMEZONE ?? 'Asia/Colombo');
 
 const DEFAULT_NOTES =
-  '1. All prices are in Sri Lankan Rupees (LKR).\n' +
-  '2. 50% advance payment is required to confirm the order.\n' +
-  '3. This quotation is valid until the date stated above.';
+  '1. All prices are quoted in Sri Lankan Rupees (LKR).\n' +
+  '2. Equipment carries manufacturer warranty against manufacturing defects (physical/lightning damage excluded).\n' +
+  '3. Standard installation includes cabling, mounting, and mobile app configuration.\n' +
+  '4. This quotation is valid until the date stated above.';
+
+const DEFAULT_PAYMENT_DETAILS =
+  'Bank / Cash Payment Accepted\n50% advance payment upon order confirmation; balance 50% upon installation & handover.';
 
 // Fictional sample clients.
 const CLIENTS = [
@@ -79,17 +83,22 @@ async function main() {
   });
   console.log(`✓ Admin ready: ${admin.email}`);
 
-  // 2. Settings (idempotent upsert)
+  // 2. Settings (idempotent upsert — populates LC Security - CCTV & Solutions defaults)
   await prisma.settings.upsert({
     where: { id: 1 },
     update: {},
     create: {
       id: 1,
-      companyName: 'QuotePro (Pvt) Ltd',
-      companyAddress: 'No. 42, Galle Road\nColombo 03',
-      companyPhone: '+94 11 234 5678',
-      companyEmail: 'hello@quotepro.lk',
-      companyWebsite: 'https://quotepro.lk',
+      companyName: 'LC Security - CCTV & Solutions',
+      companyLogo: '/logo.jpg',
+      companyAddress: 'Seenipella, Mulatiyana, Sri Lanka, 81071',
+      companyPhone: '+94 71 240 5168',
+      companyEmail: 'chathurangalasantha819@gmail.com',
+      companyWebsite: '',
+      businessHours: 'Always open',
+      bgImagePath: '/bg-image.jpg',
+      defaultWarranty: '1 Year Comprehensive Warranty',
+      paymentDetails: DEFAULT_PAYMENT_DETAILS,
       quoteNotes: DEFAULT_NOTES,
     },
   });

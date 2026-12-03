@@ -40,6 +40,7 @@ export function serializeQuotation(q: QuotationWithItems) {
       city: q.clientCity,
       taxId: q.clientTaxId ?? undefined,
     },
+    installationSite: q.installationSite || undefined,
     issueDate: toISODate(q.issueDate),
     validUntil: toISODate(q.validUntil),
     validityDays: q.validityDays,
@@ -48,6 +49,7 @@ export function serializeQuotation(q: QuotationWithItems) {
       .map((i) => ({
         id: i.id,
         description: i.description,
+        warranty: i.warranty,
         quantity: num(i.quantity),
         unitPrice: num(i.unitPrice),
         ...(i.imageUrl ? { imageUrl: i.imageUrl } : {}),
@@ -102,6 +104,7 @@ export function serializeSettings(s: Settings) {
       website: s.companyWebsite,
       tin: s.companyTin,
       vatRegNo: s.companyVatRegNo,
+      businessHours: s.businessHours,
     },
     tax: {
       vatEnabled: s.vatEnabled,
@@ -112,6 +115,8 @@ export function serializeSettings(s: Settings) {
     quotation: {
       prefix: s.quotePrefix,
       validityDays: s.quoteValidityDays,
+      defaultWarranty: s.defaultWarranty,
+      paymentDetails: s.paymentDetails ?? '',
       notes: s.quoteNotes,
     },
   };

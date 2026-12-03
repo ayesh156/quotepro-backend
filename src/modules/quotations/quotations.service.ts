@@ -34,6 +34,7 @@ async function buildQuotationData(input: QuotationFields, tx: Prisma.Transaction
       clientAddress: client.address,
       clientCity: client.city,
       clientTaxId: client.taxId,
+      installationSite: input.installationSite ?? '',
       issueDate: toDbDate(input.issueDate),
       validUntil: toDbDate(addDays(input.issueDate, input.validityDays)),
       validityDays: input.validityDays,
@@ -49,6 +50,7 @@ async function buildQuotationData(input: QuotationFields, tx: Prisma.Transaction
     items: input.items.map((item, position) => ({
       position,
       description: item.description,
+      warranty: item.warranty ?? '1 Year',
       quantity: item.quantity,
       unitPrice: item.unitPrice,
       lineTotal: lineTotal(item.quantity, item.unitPrice),

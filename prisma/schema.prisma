@@ -107,6 +107,7 @@ model Quotation {
   clientAddress     String  @default("") @db.VarChar(500)
   clientCity        String  @default("") @db.VarChar(100)
   clientTaxId       String? @db.VarChar(50)
+  installationSite  String  @default("") @map("installation_site") @db.VarChar(500)
 
   issueDate    DateTime @db.Date
   validUntil   DateTime @db.Date
@@ -154,6 +155,7 @@ model QuotationItem {
   /// Display order, starting at 0.
   position    Int
   description String    @db.VarChar(1000)
+  warranty    String    @default("1 Year") @db.VarChar(100)
   quantity    Decimal   @db.Decimal(12, 3)
   unitPrice   Decimal   @db.Decimal(14, 2)
   lineTotal   Decimal   @db.Decimal(14, 2)
@@ -196,25 +198,29 @@ model Invoice {
 model Settings {
   id Int @id @default(1)
 
-  companyName     String  @default("My Company (Pvt) Ltd") @db.VarChar(200)
-  /// Logo as a data: URL (up to ~700 KB).
+  companyName     String  @default("LC Security - CCTV & Solutions") @db.VarChar(200)
+  /// Logo path or data: URL (up to ~700 KB).
   companyLogo     String? @db.LongText
-  companyAddress  String  @default("") @db.VarChar(500)
-  companyPhone    String  @default("") @db.VarChar(40)
-  companyEmail    String  @default("") @db.VarChar(191)
+  companyAddress  String  @default("Seenipella, Mulatiyana, Sri Lanka, 81071") @db.VarChar(500)
+  companyPhone    String  @default("+94 71 240 5168") @db.VarChar(40)
+  companyEmail    String  @default("chathurangalasantha819@gmail.com") @db.VarChar(191)
   companyWebsite  String  @default("") @db.VarChar(200)
   companyTin      String  @default("") @db.VarChar(50)
   companyVatRegNo String  @default("") @db.VarChar(50)
+  businessHours   String  @default("Always open") @map("business_hours") @db.VarChar(100)
+  bgImagePath     String  @default("/bg-image.jpg") @map("bg_image_path") @db.VarChar(255)
 
   vatEnabled  Boolean @default(true)
   vatRate     Decimal @default(18) @db.Decimal(5, 2)
   ssclEnabled Boolean @default(true)
   ssclRate    Decimal @default(2.5) @db.Decimal(5, 2)
 
-  quotePrefix       String @default("QT") @db.VarChar(10)
-  quoteValidityDays Int    @default(14)
+  quotePrefix       String  @default("QT") @db.VarChar(10)
+  quoteValidityDays Int     @default(14)
+  defaultWarranty   String  @default("1 Year Comprehensive Warranty") @map("default_warranty") @db.VarChar(200)
+  paymentDetails    String? @map("payment_details") @db.Text
   /// Default terms (always set by the app; TEXT columns can't have defaults in MySQL).
-  quoteNotes        String @db.Text
+  quoteNotes        String  @db.Text
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt
