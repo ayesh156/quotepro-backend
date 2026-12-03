@@ -7,12 +7,23 @@ import { requireAdmin } from '../../middleware/auth.js';
 
 export const settingsRouter = Router();
 
-/** Logo as a data URL (PNG/JPG/SVG/WebP), up to ~500 KB file size. */
+/** Logo as a data URL (PNG/JPG/SVG/WebP up to ~500 KB), relative path (/logo.jpg), https URL, or empty/null. */
 const logoSchema = z
-  .string()
-  .max(700_000, 'Logo must be smaller than 500 KB')
-  .regex(/^data:image\/(png|jpe?g|svg\+xml|webp);base64,/, 'Logo must be a PNG, JPG, SVG or WebP image')
-  .nullable();
+  .union([
+    z
+      .string()
+      .max(700_000, 'Logo must be smaller than 500 KB')
+      .refine(
+        (v) =>
+          v === '' ||
+          v.startsWith('/') ||
+          /^https?:\/\//i.test(v) ||
+          /^data:image\/(png|jpe?g|svg\+xml|webp);base64,/i.test(v),
+        'Logo must be a PNG, JPG, SVG or WebP image',
+      ),
+    z.null(),
+  ])
+  .transform((v) => (v === '' ? null : v));
 
 const updateSchema = z.object({
   company: z
@@ -21,6 +32,7 @@ const updateSchema = z.object({
       logo: logoSchema,
       address: z.string().max(500),
       phone: z.string().max(40),
+      secondaryPhone: z.string().max(40),
       email: z.union([z.string().trim().email('Enter a valid email address'), z.literal('')]),
       website: z.string().max(200),
       tin: z.string().max(50),
@@ -64,15 +76,22 @@ export const DEFAULT_QUOTE_NOTES =
 export const DEFAULT_PAYMENT_DETAILS =
   'Bank / Cash Payment Accepted\n50% advance payment upon order confirmation; balance 50% upon installation & handover.';
 
+const DEFAULT_NOTES_FALLBACK = DEFAULT_QUOTE_NOTES;
+
 /** Returns the single settings row, creating it with defaults on first use. */
-async function getOrCreateSettings() {
+export async function getOrCreateSettings() {
   return prisma.settings.upsert({
     where: { id: 1 },
     create: {
       id: 1,
+      companyName: 'LC Security - CCTV & Solutions',
       companyLogo: '/logo.jpg',
+      companyAddress: 'Seenipella, Mulatiyana, Sri Lanka, 81071',
+      companyPhone: '+94 71 250 0068',
+      secondaryPhone: '+94 71 240 5168',
+      companyEmail: 'chathurangalasantha819@gmail.com',
       paymentDetails: DEFAULT_PAYMENT_DETAILS,
-      quoteNotes: DEFAULT_QUOTE_NOTES,
+      quoteNotes: DEFAULT_NOTES_FALLBACK,
     },
     update: {},
   });
@@ -83,8 +102,8 @@ settingsRouter.get('/', async (_req, res) => {
   res.json(serializeSettings(await getOrCreateSettings()));
 });
 
-/** PUT /api/settings — send only the sections you're changing. Admins only. */
-settingsRouter.put('/', requireAdmin, async (req, res) => {
+/** PUT & PATCH /api/settings — send only the sections you're changing. Admins only. */
+async function handleUpdateSettings(req: import('express').Request, res: import('express').Response) {
   const { company, tax, quotation } = parse(updateSchema, req.body);
   const data = {
     ...(company && {
@@ -92,6 +111,7 @@ settingsRouter.put('/', requireAdmin, async (req, res) => {
       companyLogo: company.logo,
       companyAddress: company.address,
       companyPhone: company.phone,
+      secondaryPhone: company.secondaryPhone,
       companyEmail: company.email,
       companyWebsite: company.website,
       companyTin: company.tin,
@@ -113,6 +133,18 @@ settingsRouter.put('/', requireAdmin, async (req, res) => {
     }),
   };
   // Prisma ignores keys that are `undefined`, so missing fields stay unchanged.
-  const settings = await prisma.settings.upsert({ where: { id: 1 }, create: { id: 1, quoteNotes: DEFAULT_QUOTE_NOTES, ...data }, update: data });
+  const settings = await prisma.settings.upsert({
+    where: { id: 1 },
+    create: {
+      id: 1,
+      paymentDetails: DEFAULT_PAYMENT_DETAILS,
+      quoteNotes: DEFAULT_QUOTE_NOTES,
+      ...data,
+    },
+    update: data,
+  });
   res.json(serializeSettings(settings));
-});
+}
+
+settingsRouter.put('/', requireAdmin, handleUpdateSettings);
+settingsRouter.patch('/', requireAdmin, handleUpdateSettings);

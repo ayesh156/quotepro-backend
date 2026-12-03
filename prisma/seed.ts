@@ -92,7 +92,8 @@ async function main() {
       companyName: 'LC Security - CCTV & Solutions',
       companyLogo: '/logo.jpg',
       companyAddress: 'Seenipella, Mulatiyana, Sri Lanka, 81071',
-      companyPhone: '+94 71 240 5168',
+      companyPhone: '+94 71 250 0068',
+      secondaryPhone: '+94 71 240 5168',
       companyEmail: 'chathurangalasantha819@gmail.com',
       companyWebsite: '',
       businessHours: 'Always open',
@@ -113,7 +114,8 @@ async function main() {
 
   const clients = [];
   for (const c of CLIENTS) {
-    clients.push(await prisma.client.create({ data: c }));
+    const existingClient = await prisma.client.findFirst({ where: { email: c.email } });
+    clients.push(existingClient ?? (await prisma.client.create({ data: c })));
   }
   console.log(`✓ ${clients.length} sample clients`);
 
@@ -162,14 +164,34 @@ async function main() {
         await tx.invoice.create({
           data: {
             invoiceNumber,
-            quotationId: quotation.id,
-            clientId: client.id,
+            quotation: { connect: { id: quotation.id } },
+            client: { connect: { id: client.id } },
             clientName: client.companyName,
+            clientContactName: client.contactName,
+            clientEmail: client.email,
+            clientPhone: client.phone,
+            clientAddress: client.address,
+            clientCity: client.city,
+            clientTaxId: client.taxId,
+            discountType: 'percentage',
+            discountValue: discount,
+            ...tax,
+            subtotal: totals.subtotal,
+            discountAmount: totals.discountAmount,
+            netAmount: totals.netAmount,
+            ssclAmount: totals.ssclAmount,
+            vatAmount: totals.vatAmount,
             amount: totals.grandTotal,
+            notes: DEFAULT_NOTES,
+            paymentDetails: DEFAULT_PAYMENT_DETAILS,
+            paymentMethod: paid ? 'Bank Transfer' : '',
             status: paid ? 'paid' : 'unpaid',
             paidAt: paid ? new Date() : null,
             issueDate: toDbDate(invoiceDate),
             dueDate: toDbDate(addDays(invoiceDate, 14)),
+            items: {
+              create: lines.map((l, position) => ({ ...l, position, lineTotal: lineTotal(l.quantity, l.unitPrice) })),
+            },
           },
         });
       }

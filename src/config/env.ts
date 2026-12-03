@@ -58,6 +58,18 @@ const schema = z.object({
   CORS_ORIGIN: z.string().optional(),
   BODY_SIZE_LIMIT: z.string().default('5mb'),
   APP_TIMEZONE: z.string().default('Asia/Colombo'),
+  // Optional PDF browser executable path (auto-detected if omitted)
+  PUPPETEER_EXECUTABLE_PATH: z.string().optional(),
+  // Optional SMTP settings for sending Quotation & Invoice emails with PDF attachments
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().optional(),
+  SMTP_SECURE: z
+    .string()
+    .optional()
+    .transform((v) => v === 'true' || v === '1'),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().optional(),
 });
 
 const parsed = schema.safeParse(process.env);

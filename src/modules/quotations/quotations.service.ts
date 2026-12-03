@@ -145,14 +145,21 @@ export async function deleteQuotation(id: string) {
   await prisma.quotation.delete({ where: { id } }); // items are removed by ON DELETE CASCADE
 }
 
-/** Raises an invoice for an approved quotation (full remaining balance by default). */
+/** Raises an invoice from a quotation (copies client, items, images, taxes & terms). */
 export async function createInvoiceFromQuotation(id: string, opts: { dueInDays: number; amount?: number }) {
   return prisma.$transaction(async (tx) => {
-    const quotation = await tx.quotation.findUnique({ where: { id }, include: { invoices: true } });
+    const quotation = await tx.quotation.findUnique({
+      where: { id },
+      include: { invoices: true, items: { orderBy: { position: 'asc' } } },
+    });
     if (!quotation) throw notFound('Quotation');
-    if (quotation.status !== 'approved') throw conflict('Only approved quotations can be invoiced.');
+    if (quotation.status === 'rejected') {
+      throw conflict('Rejected quotations cannot be converted to an invoice.');
+    }
 
-    const invoiced = quotation.invoices.reduce((sum, inv) => sum + Number(inv.amount), 0);
+    const invoiced = quotation.invoices
+      .filter((inv) => inv.status !== 'cancelled')
+      .reduce((sum, inv) => sum + Number(inv.amount), 0);
     const remaining = roundToCents(Number(quotation.grandTotal) - invoiced);
     if (remaining <= 0) throw conflict('This quotation has already been fully invoiced.');
 
@@ -163,6 +170,11 @@ export async function createInvoiceFromQuotation(id: string, opts: { dueInDays: 
       });
     }
 
+    if (quotation.status === 'draft' || quotation.status === 'pending') {
+      await tx.quotation.update({ where: { id: quotation.id }, data: { status: 'approved' } });
+    }
+
+    const settings = await tx.settings.findUnique({ where: { id: 1 } });
     const today = todayISO(env.APP_TIMEZONE);
     const invoiceNumber = await nextDocumentNumber(tx, 'INV', Number(today.slice(0, 4)));
 
@@ -172,9 +184,44 @@ export async function createInvoiceFromQuotation(id: string, opts: { dueInDays: 
         quotationId: quotation.id,
         clientId: quotation.clientId,
         clientName: quotation.clientCompanyName,
+        clientContactName: quotation.clientContactName,
+        clientEmail: quotation.clientEmail,
+        clientPhone: quotation.clientPhone,
+        clientAddress: quotation.clientAddress,
+        clientCity: quotation.clientCity,
+        clientTaxId: quotation.clientTaxId,
+        installationSite: quotation.installationSite,
+        discountType: quotation.discountType,
+        discountValue: quotation.discountValue,
+        vatEnabled: quotation.vatEnabled,
+        vatRate: quotation.vatRate,
+        ssclEnabled: quotation.ssclEnabled,
+        ssclRate: quotation.ssclRate,
+        subtotal: quotation.subtotal,
+        discountAmount: quotation.discountAmount,
+        netAmount: quotation.netAmount,
+        ssclAmount: quotation.ssclAmount,
+        vatAmount: quotation.vatAmount,
         amount,
+        notes: quotation.notes,
+        paymentDetails: settings?.paymentDetails ?? '',
         issueDate: toDbDate(today),
         dueDate: toDbDate(addDays(today, opts.dueInDays)),
+        items: {
+          create: quotation.items.map((item, position) => ({
+            position,
+            description: item.description,
+            warranty: item.warranty,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            lineTotal: item.lineTotal,
+            imageUrl: item.imageUrl,
+          })),
+        },
+      },
+      include: {
+        items: { orderBy: { position: 'asc' } },
+        quotation: { select: { quoteNumber: true } },
       },
     });
   });

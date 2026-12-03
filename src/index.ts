@@ -17,7 +17,8 @@ import { clientsRouter } from './modules/clients/clients.routes.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { invoicesRouter } from './modules/invoices/invoices.routes.js';
 import { quotationsRouter } from './modules/quotations/quotations.routes.js';
-import { settingsRouter } from './modules/settings/settings.routes.js';
+import { settingsRouter, getOrCreateSettings } from './modules/settings/settings.routes.js';
+import { closePdfBrowser } from './services/pdf.service.js';
 import { renderStatusPage } from './utils/statusPage.js';
 
 // ── 1. Zero-Crash Process Shield ───────────────────────────────────
@@ -271,6 +272,20 @@ app.get('/test', handleStatusPage);
 const api = Router();
 api.use('/auth', authRouter);
 
+// Safe public branding endpoint (used by Login page footer before authentication).
+api.get('/settings/branding', async (_req: Request, res: Response) => {
+  const s = await getOrCreateSettings();
+  res.json({
+    name: s.companyName,
+    logo: s.companyLogo,
+    address: s.companyAddress,
+    phone: s.companyPhone,
+    secondaryPhone: s.secondaryPhone,
+    email: s.companyEmail,
+    businessHours: s.businessHours,
+  });
+});
+
 // Everything below requires an authenticated user.
 api.use(requireAuth);
 api.use('/clients', clientsRouter);
@@ -318,10 +333,12 @@ async function shutdown(signal: string): Promise<void> {
 
   if (server) {
     server.close(async () => {
+      await closePdfBrowser();
       await prisma.$disconnect();
       process.exit(0);
     });
   } else {
+    await closePdfBrowser();
     await prisma.$disconnect();
     process.exit(0);
   }

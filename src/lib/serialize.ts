@@ -76,20 +76,79 @@ export function serializeQuotation(q: QuotationWithItems) {
   };
 }
 
+export type InvoiceWithItems = Invoice & {
+  items?: {
+    id: string;
+    position: number;
+    description: string;
+    warranty: string;
+    quantity: Prisma.Decimal | number;
+    unitPrice: Prisma.Decimal | number;
+    lineTotal: Prisma.Decimal | number;
+    imageUrl: string | null;
+  }[];
+  quotation?: { quoteNumber: string } | null;
+};
+
 /** Unpaid invoices past their due date are reported as "overdue". */
-export function serializeInvoice(inv: Invoice, today: string) {
+export function serializeInvoice(inv: InvoiceWithItems, today: string) {
   const dueDate = toISODate(inv.dueDate);
+  const items = (inv.items ?? [])
+    .slice()
+    .sort((a, b) => a.position - b.position)
+    .map((i) => ({
+      id: i.id,
+      description: i.description,
+      warranty: i.warranty,
+      quantity: num(i.quantity),
+      unitPrice: num(i.unitPrice),
+      ...(i.imageUrl ? { imageUrl: i.imageUrl } : {}),
+    }));
+
   return {
     id: inv.id,
     invoiceNumber: inv.invoiceNumber,
-    quotationId: inv.quotationId,
-    clientId: inv.clientId,
+    quotationId: inv.quotationId ?? null,
+    quotationNumber: inv.quotation?.quoteNumber ?? null,
+    clientId: inv.clientId ?? null,
     clientName: inv.clientName,
+    client: {
+      companyName: inv.clientName,
+      contactName: inv.clientContactName,
+      email: inv.clientEmail,
+      phone: inv.clientPhone,
+      address: inv.clientAddress,
+      city: inv.clientCity,
+      taxId: inv.clientTaxId ?? undefined,
+    },
+    installationSite: inv.installationSite || undefined,
+    items,
+    discountType: inv.discountType,
+    discountValue: num(inv.discountValue),
+    tax: {
+      vatEnabled: inv.vatEnabled,
+      vatRate: num(inv.vatRate),
+      ssclEnabled: inv.ssclEnabled,
+      ssclRate: num(inv.ssclRate),
+    },
+    totals: {
+      subtotal: num(inv.subtotal),
+      discountAmount: num(inv.discountAmount),
+      netAmount: num(inv.netAmount),
+      ssclAmount: num(inv.ssclAmount),
+      vatAmount: num(inv.vatAmount),
+      grandTotal: num(inv.amount),
+    },
     amount: num(inv.amount),
+    notes: inv.notes ?? '',
+    paymentDetails: inv.paymentDetails ?? '',
+    paymentMethod: inv.paymentMethod || '',
     status: inv.status === 'unpaid' && dueDate < today ? ('overdue' as const) : inv.status,
     issueDate: toISODate(inv.issueDate),
     dueDate,
     paidAt: inv.paidAt ? inv.paidAt.toISOString() : null,
+    createdAt: inv.createdAt.toISOString(),
+    updatedAt: inv.updatedAt.toISOString(),
   };
 }
 
@@ -100,6 +159,7 @@ export function serializeSettings(s: Settings) {
       logo: s.companyLogo,
       address: s.companyAddress,
       phone: s.companyPhone,
+      secondaryPhone: s.secondaryPhone,
       email: s.companyEmail,
       website: s.companyWebsite,
       tin: s.companyTin,
