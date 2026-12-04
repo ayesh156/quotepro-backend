@@ -4,6 +4,7 @@ import { prisma } from '../../lib/prisma.js';
 import { parse } from '../../lib/validate.js';
 import { notFound } from '../../lib/http-error.js';
 import { serializeClient } from '../../lib/serialize.js';
+import { buildPaginationMeta, paginationQueryFields, resolvePagination } from '../../lib/pagination.js';
 
 export const clientsRouter = Router();
 
@@ -27,25 +28,49 @@ const clientSchema = z.object({
     .transform((v) => (v ? v : null)),
 });
 
-const listQuery = z.object({ search: z.string().trim().optional() });
+const listQuery = z.object({
+  search: z.string().trim().optional(),
+  ...paginationQueryFields,
+});
 
-/** GET /api/clients?search=lotus */
+/** GET /api/clients?search=lotus&page=1&limit=9 */
 clientsRouter.get('/', async (req, res) => {
-  const { search } = parse(listQuery, req.query);
-  const clients = await prisma.client.findMany({
-    where: {
-      isActive: true,
-      ...(search
-        ? {
-            OR: ['companyName', 'contactName', 'email', 'phone', 'city'].map((field) => ({
-              [field]: { contains: search },
-            })),
-          }
-        : {}),
-    },
-    orderBy: { companyName: 'asc' },
+  const { search, page, limit } = parse(listQuery, req.query);
+  const pg = resolvePagination(page, limit, 9);
+  const where = {
+    isActive: true,
+    ...(search
+      ? {
+          OR: ['companyName', 'contactName', 'email', 'phone', 'city'].map((field) => ({
+            [field]: { contains: search },
+          })),
+        }
+      : {}),
+  };
+
+  if (!pg) {
+    const clients = await prisma.client.findMany({
+      where,
+      orderBy: { companyName: 'asc' },
+    });
+    res.json(clients.map(serializeClient));
+    return;
+  }
+
+  const [clients, total] = await Promise.all([
+    prisma.client.findMany({
+      where,
+      orderBy: { companyName: 'asc' },
+      skip: pg.skip,
+      take: pg.take,
+    }),
+    prisma.client.count({ where }),
+  ]);
+
+  res.json({
+    data: clients.map(serializeClient),
+    pagination: buildPaginationMeta(total, pg.page, pg.limit),
   });
-  res.json(clients.map(serializeClient));
 });
 
 /** GET /api/clients/:id */

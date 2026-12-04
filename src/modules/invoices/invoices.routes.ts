@@ -8,6 +8,7 @@ import { calculateTotals, lineTotal } from '../../lib/calculations.js';
 import { isISODate, toDbDate, todayISO } from '../../lib/dates.js';
 import { nextDocumentNumber } from '../../lib/numbering.js';
 import { serializeInvoice } from '../../lib/serialize.js';
+import { buildPaginationMeta, paginationQueryFields, resolvePagination } from '../../lib/pagination.js';
 import { itemSchema } from '../quotations/quotations.schemas.js';
 import { getOrCreateSettings } from '../settings/settings.routes.js';
 import { generateDocumentPdf, type PdfDocumentData } from '../../services/pdf.service.js';
@@ -23,6 +24,7 @@ const invoiceInclude = {
 const listQuery = z.object({
   status: z.enum(['paid', 'unpaid', 'overdue', 'cancelled']).optional(),
   search: z.string().trim().optional(),
+  ...paginationQueryFields,
 });
 
 const invoiceInputSchema = z.object({
@@ -124,32 +126,54 @@ async function buildInvoicePdfData(id: string): Promise<PdfDocumentData> {
   };
 }
 
-/** GET /api/invoices?status=overdue&search=lotus */
+/** GET /api/invoices?status=overdue&search=lotus&page=1&limit=10 */
 invoicesRouter.get('/', async (req, res) => {
-  const { status, search } = parse(listQuery, req.query);
+  const { status, search, page, limit } = parse(listQuery, req.query);
   const today = todayISO(env.APP_TIMEZONE);
   const todayDate = toDbDate(today);
+  const pg = resolvePagination(page, limit, 10);
 
-  const invoices = await prisma.invoice.findMany({
-    where: {
-      ...(status === 'paid' ? { status: 'paid' } : {}),
-      ...(status === 'cancelled' ? { status: 'cancelled' } : {}),
-      ...(status === 'unpaid' ? { status: 'unpaid', dueDate: { gte: todayDate } } : {}),
-      ...(status === 'overdue' ? { status: 'unpaid', dueDate: { lt: todayDate } } : {}),
-      ...(search
-        ? {
-            OR: [
-              { invoiceNumber: { contains: search } },
-              { clientName: { contains: search } },
-              { clientContactName: { contains: search } },
-            ],
-          }
-        : {}),
-    },
-    include: invoiceInclude,
-    orderBy: [{ issueDate: 'desc' }, { invoiceNumber: 'desc' }],
+  const where = {
+    ...(status === 'paid' ? { status: 'paid' as const } : {}),
+    ...(status === 'cancelled' ? { status: 'cancelled' as const } : {}),
+    ...(status === 'unpaid' ? { status: 'unpaid' as const, dueDate: { gte: todayDate } } : {}),
+    ...(status === 'overdue' ? { status: 'unpaid' as const, dueDate: { lt: todayDate } } : {}),
+    ...(search
+      ? {
+          OR: [
+            { invoiceNumber: { contains: search } },
+            { clientName: { contains: search } },
+            { clientContactName: { contains: search } },
+          ],
+        }
+      : {}),
+  };
+
+  if (!pg) {
+    const invoices = await prisma.invoice.findMany({
+      where,
+      include: invoiceInclude,
+      orderBy: [{ issueDate: 'desc' }, { invoiceNumber: 'desc' }],
+    });
+    res.json(invoices.map((inv) => serializeInvoice(inv, today)));
+    return;
+  }
+
+  const [invoices, total] = await Promise.all([
+    prisma.invoice.findMany({
+      where,
+      include: invoiceInclude,
+      orderBy: [{ issueDate: 'desc' }, { invoiceNumber: 'desc' }],
+      skip: pg.skip,
+      take: pg.take,
+    }),
+    prisma.invoice.count({ where }),
+  ]);
+
+  res.json({
+    data: invoices.map((inv) => serializeInvoice(inv, today)),
+    pagination: buildPaginationMeta(total, pg.page, pg.limit),
   });
-  res.json(invoices.map((inv) => serializeInvoice(inv, today)));
 });
 
 /** GET /api/invoices/:id */

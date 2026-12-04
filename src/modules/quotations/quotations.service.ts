@@ -59,9 +59,39 @@ async function buildQuotationData(input: QuotationFields, tx: Prisma.Transaction
   };
 }
 
-export async function listQuotations(filter: { status?: QuotationStatus; search?: string; clientId?: string }) {
+export async function listQuotations(filter: {
+  status?: QuotationStatus;
+  search?: string;
+  clientId?: string;
+  skip?: number;
+  take?: number;
+}) {
   await expireOverdueQuotations();
+  const where: Prisma.QuotationWhereInput = {
+    status: filter.status,
+    clientId: filter.clientId,
+    ...(filter.search
+      ? {
+          OR: [
+            { quoteNumber: { contains: filter.search } },
+            { clientCompanyName: { contains: filter.search } },
+            { clientContactName: { contains: filter.search } },
+          ],
+        }
+      : {}),
+  };
+
   return prisma.quotation.findMany({
+    where,
+    include: withItems,
+    orderBy: [{ issueDate: 'desc' }, { quoteNumber: 'desc' }],
+    ...(filter.skip !== undefined ? { skip: filter.skip } : {}),
+    ...(filter.take !== undefined ? { take: filter.take } : {}),
+  });
+}
+
+export async function countQuotations(filter: { status?: QuotationStatus; search?: string; clientId?: string }) {
+  return prisma.quotation.count({
     where: {
       status: filter.status,
       clientId: filter.clientId,
@@ -75,8 +105,6 @@ export async function listQuotations(filter: { status?: QuotationStatus; search?
           }
         : {}),
     },
-    include: withItems,
-    orderBy: [{ issueDate: 'desc' }, { quoteNumber: 'desc' }],
   });
 }
 

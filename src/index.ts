@@ -136,9 +136,9 @@ app.use(
       ? {
           directives: {
             defaultSrc: ["'self'"],
-            scriptSrc: ["'self'", "'unsafe-inline'"],
+            scriptSrc: ["'self'", "'unsafe-inline'", 'https://static.cloudflareinsights.com'],
             styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-            fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+            fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
             imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
             frameSrc: ["'self'", 'https://maps.google.com', 'https://www.google.com'],
             connectSrc: [
@@ -146,6 +146,7 @@ app.use(
               `http://localhost:${env.PORT}`,
               'https://lcsecurity.nebulainfinite.com',
               'https://api-lcsecurity.nebulainfinite.com',
+              'https://cloudflareinsights.com',
               ...env.corsOrigins,
             ],
           },

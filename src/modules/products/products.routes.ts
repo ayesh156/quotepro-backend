@@ -4,6 +4,7 @@ import { prisma } from '../../lib/prisma.js';
 import { parse } from '../../lib/validate.js';
 import { notFound, conflict } from '../../lib/http-error.js';
 import { serializeProduct } from '../../lib/serialize.js';
+import { buildPaginationMeta, paginationQueryFields, resolvePagination } from '../../lib/pagination.js';
 
 export const productsRouter = Router();
 
@@ -71,27 +72,49 @@ const listQuerySchema = z.object({
   category: z.string().trim().optional(),
   brand: z.string().trim().optional(),
   status: z.enum(['all', 'active', 'inactive']).optional(),
+  ...paginationQueryFields,
 });
 
-/** GET /api/products — Admin catalog listing */
+/** GET /api/products — Admin catalog listing (supports optional ?page=&limit=) */
 productsRouter.get('/', async (req, res) => {
-  const { search, category, brand, status } = parse(listQuerySchema, req.query);
-  const products = await prisma.product.findMany({
-    where: {
-      ...(status === 'active' ? { isActive: true } : status === 'inactive' ? { isActive: false } : {}),
-      ...(category && category !== 'all' ? { category } : {}),
-      ...(brand && brand !== 'all' ? { brand } : {}),
-      ...(search
-        ? {
-            OR: ['name', 'sku', 'category', 'brand'].map((field) => ({
-              [field]: { contains: search },
-            })),
-          }
-        : {}),
-    },
-    orderBy: [{ isActive: 'desc' }, { updatedAt: 'desc' }],
+  const { search, category, brand, status, page, limit } = parse(listQuerySchema, req.query);
+  const pg = resolvePagination(page, limit, 10);
+  const where = {
+    ...(status === 'active' ? { isActive: true } : status === 'inactive' ? { isActive: false } : {}),
+    ...(category && category !== 'all' ? { category } : {}),
+    ...(brand && brand !== 'all' ? { brand } : {}),
+    ...(search
+      ? {
+          OR: ['name', 'sku', 'category', 'brand'].map((field) => ({
+            [field]: { contains: search },
+          })),
+        }
+      : {}),
+  };
+
+  if (!pg) {
+    const products = await prisma.product.findMany({
+      where,
+      orderBy: [{ isActive: 'desc' }, { updatedAt: 'desc' }],
+    });
+    res.json(products.map(serializeProduct));
+    return;
+  }
+
+  const [products, total] = await Promise.all([
+    prisma.product.findMany({
+      where,
+      orderBy: [{ isActive: 'desc' }, { updatedAt: 'desc' }],
+      skip: pg.skip,
+      take: pg.take,
+    }),
+    prisma.product.count({ where }),
+  ]);
+
+  res.json({
+    data: products.map(serializeProduct),
+    pagination: buildPaginationMeta(total, pg.page, pg.limit),
   });
-  res.json(products.map(serializeProduct));
 });
 
 /** POST /api/products — Create a new product */

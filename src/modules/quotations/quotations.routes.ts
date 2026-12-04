@@ -7,6 +7,7 @@ import { serializeInvoice, serializeQuotation } from '../../lib/serialize.js';
 import { getOrCreateSettings } from '../settings/settings.routes.js';
 import { generateDocumentPdf, type PdfDocumentData } from '../../services/pdf.service.js';
 import { sendDocumentEmail } from '../../services/email.service.js';
+import { buildPaginationMeta, resolvePagination } from '../../lib/pagination.js';
 import {
   createInvoiceSchema,
   listQuerySchema,
@@ -63,11 +64,24 @@ async function buildQuotationPdfData(id: string): Promise<PdfDocumentData> {
   };
 }
 
-/** GET /api/quotations?status=pending&search=lotus&clientId=… */
+/** GET /api/quotations?status=pending&search=lotus&clientId=…&page=1&limit=10 */
 quotationsRouter.get('/', async (req, res) => {
-  const filter = parse(listQuerySchema, req.query);
-  const quotations = await service.listQuotations(filter);
-  res.json(quotations.map(serializeQuotation));
+  const { page, limit, ...filter } = parse(listQuerySchema, req.query);
+  const pg = resolvePagination(page, limit, 10);
+  if (!pg) {
+    const quotations = await service.listQuotations(filter);
+    res.json(quotations.map(serializeQuotation));
+    return;
+  }
+
+  const [quotations, total] = await Promise.all([
+    service.listQuotations({ ...filter, skip: pg.skip, take: pg.take }),
+    service.countQuotations(filter),
+  ]);
+  res.json({
+    data: quotations.map(serializeQuotation),
+    pagination: buildPaginationMeta(total, pg.page, pg.limit),
+  });
 });
 
 /** GET /api/quotations/:id */

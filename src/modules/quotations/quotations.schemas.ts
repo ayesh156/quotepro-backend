@@ -71,10 +71,13 @@ export const quotationUpdateSchema = quotationBase
 
 export const statusSchema = z.object({ status: quotationStatus });
 
+import { paginationQueryFields } from '../../lib/pagination.js';
+
 export const listQuerySchema = z.object({
   status: quotationStatus.optional(),
   search: z.string().trim().optional(),
   clientId: z.string().optional(),
+  ...paginationQueryFields,
 });
 
 export const createInvoiceSchema = z.object({

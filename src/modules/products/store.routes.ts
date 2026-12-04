@@ -5,6 +5,7 @@ import { prisma } from '../../lib/prisma.js';
 import { parse } from '../../lib/validate.js';
 import { notFound } from '../../lib/http-error.js';
 import { serializeProduct } from '../../lib/serialize.js';
+import { buildPaginationMeta, paginationQueryFields, resolvePagination } from '../../lib/pagination.js';
 
 export const storeRouter = Router();
 
@@ -14,11 +15,13 @@ const listQuerySchema = z.object({
   brand: z.string().trim().optional(),
   featured: z.enum(['true', 'false']).optional(),
   sort: z.enum(['featured', 'price-asc', 'price-desc', 'newest']).optional(),
+  ...paginationQueryFields,
 });
 
-/** GET /api/store/products — Public catalog of active CCTV products */
+/** GET /api/store/products — Public catalog of active CCTV products (supports optional ?page=&limit=) */
 storeRouter.get('/products', async (req, res) => {
-  const { search, category, brand, featured, sort } = parse(listQuerySchema, req.query);
+  const { search, category, brand, featured, sort, page, limit } = parse(listQuerySchema, req.query);
+  const pg = resolvePagination(page, limit, 12);
 
   const where: Prisma.ProductWhereInput = {
     isActive: true,
@@ -47,8 +50,21 @@ storeRouter.get('/products', async (req, res) => {
     orderBy = [{ createdAt: 'desc' }];
   }
 
-  const products = await prisma.product.findMany({ where, orderBy });
-  res.json(products.map(serializeProduct));
+  if (!pg) {
+    const products = await prisma.product.findMany({ where, orderBy });
+    res.json(products.map(serializeProduct));
+    return;
+  }
+
+  const [products, total] = await Promise.all([
+    prisma.product.findMany({ where, orderBy, skip: pg.skip, take: pg.take }),
+    prisma.product.count({ where }),
+  ]);
+
+  res.json({
+    data: products.map(serializeProduct),
+    pagination: buildPaginationMeta(total, pg.page, pg.limit),
+  });
 });
 
 /** GET /api/store/filters — Distinct active categories and brands for storefront filters */
